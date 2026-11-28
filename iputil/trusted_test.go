@@ -185,6 +185,36 @@ func TestTrustedProxiesHeaderWithPort(t *testing.T) {
 	}
 }
 
+func TestTrustedProxiesHeaderIPv6(t *testing.T) {
+	tests := []struct {
+		name     string
+		header   string
+		value    string
+		expected string
+	}{
+		// 不带端口的头: 纯 IPv6 不能被当成 "IP:port" 截掉最后一组
+		{name: "纯IPv6末组像端口", header: "CF-Connecting-IP", value: "2001:db8::1:2", expected: "2001:db8::1:2"},
+		{name: "纯IPv6完整形式", header: "EO-Client-IP", value: "2001:db8:0:0:0:0:1:443", expected: "2001:db8:0:0:0:0:1:443"},
+		{name: "带方括号端口仍剥离", header: "X-Real-IP", value: "[2001:db8::5]:443", expected: "2001:db8::5"},
+		{name: "IPv4带端口仍剥离", header: "X-Real-IP", value: "203.0.113.5:8080", expected: "203.0.113.5"},
+		// CloudFront 恒带端口, 端口由客户端决定: 短端口也必须剥离
+		{name: "CloudFront短端口", header: "CloudFront-Viewer-Address", value: "2a02:cf40::1:443", expected: "2a02:cf40::1"},
+		{name: "CloudFront IPv4", header: "CloudFront-Viewer-Address", value: "203.0.113.5:443", expected: "203.0.113.5"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tp, err := NewTrustedProxies(tt.header, "10.0.0.0/8")
+			if err != nil {
+				t.Fatalf("NewTrustedProxies: %v", err)
+			}
+			req := newRequest("10.1.2.3:443", map[string]string{tt.header: tt.value})
+			if got := tp.ClientIP(req); got != tt.expected {
+				t.Errorf("ClientIP() = %v, expected %v", got, tt.expected)
+			}
+		})
+	}
+}
+
 func TestTrustedProxiesRejectsInvalidHeaderValue(t *testing.T) {
 	tp, err := NewTrustedProxies("X-Real-IP", "10.0.0.0/8")
 	if err != nil {

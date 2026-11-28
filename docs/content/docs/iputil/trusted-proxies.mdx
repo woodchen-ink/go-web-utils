@@ -51,7 +51,7 @@ func rateLimitMiddleware(next http.Handler) http.Handler {
 | 场景 | 行为 |
 |------|------|
 | 直连来源不在可信网段 | 忽略一切转发头，返回直连 IP |
-| 可信头为普通厂商头（`CF-Connecting-IP` / `EO-Client-IP` / `X-Real-IP` 等） | 取该头的值（自动剥离附带端口，校验为合法 IP，否则回退直连 IP） |
+| 可信头为普通厂商头（`CF-Connecting-IP` / `EO-Client-IP` / `X-Real-IP` 等） | 取该头的值（先整体按 IP 解析，失败再剥离附带端口；`CloudFront-Viewer-Address` 恒按 `IP:port` 先剥端口；校验为合法 IP，否则回退直连 IP） |
 | 可信头为 `X-Forwarded-For` | 从右往左跳过可信网段条目，取第一个不可信的合法 IP（右侧条目由可信代理逐跳追加，不可伪造）；链上全部可信时取最左侧合法 IP；无合法条目回退直连 IP |
 | 可信头缺失/非法 | 回退直连 IP，不把任意字符串带进安全决策链路 |
 

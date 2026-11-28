@@ -24,6 +24,8 @@ type TrustedProxies struct {
 	header string
 	// headerIsXFF 预判定 header 是否为 X-Forwarded-For, 避免每请求比较
 	headerIsXFF bool
+	// headerHasPort 头值恒为 "IP:port" (CloudFront-Viewer-Address)
+	headerHasPort bool
 }
 
 // NewTrustedProxies 构建可信代理集合。
@@ -40,6 +42,8 @@ func NewTrustedProxies(trustedHeader string, cidrs ...string) (*TrustedProxies, 
 		nets:        make([]*net.IPNet, 0, len(cidrs)),
 		header:      http.CanonicalHeaderKey(trustedHeader),
 		headerIsXFF: strings.EqualFold(trustedHeader, "X-Forwarded-For"),
+		// IPv6 不带方括号, "IP:port" 整体也可能是合法 IPv6, 必须先剥端口
+		headerHasPort: strings.EqualFold(trustedHeader, "CloudFront-Viewer-Address"),
 	}
 	for _, c := range cidrs {
 		c = strings.TrimSpace(c)
@@ -104,11 +108,24 @@ func (tp *TrustedProxies) ClientIP(r *http.Request) string {
 	if v := strings.TrimSpace(headerValue(r.Header, tp.header)); v != "" {
 		// 头值必须是合法 IP; 边缘漏配导致客户端伪造值透传时,
 		// 不把任意字符串放进安全决策链路
-		if host := stripViewerAddressPort(v); net.ParseIP(host) != nil {
+		if host := tp.headerIP(v); host != "" {
 			return host
 		}
 	}
 	return remoteIP
+}
+
+// headerIP 从可信头值中取合法 IP, 非法时返回空串。
+// CloudFront-Viewer-Address 恒带端口, 先剥端口; 其它头不带端口, 先整体解析 ——
+// 直接剥端口会把纯 IPv6 (如 2001:db8::1:2) 的最后一组当端口截掉
+func (tp *TrustedProxies) headerIP(v string) string {
+	if !tp.headerHasPort && net.ParseIP(v) != nil {
+		return v
+	}
+	if host := stripViewerAddressPort(v); net.ParseIP(host) != nil {
+		return host
+	}
+	return ""
 }
 
 // clientIPFromXFF 按"从右往左取第一个不可信 IP"算法解析 X-Forwarded-For;
