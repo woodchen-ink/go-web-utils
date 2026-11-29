@@ -9,6 +9,7 @@
     "cookieutil",
     "cronutil",
     "nextstatic",
+    "rrstatic",
     "syncsdk"
   ]
 }

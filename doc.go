@@ -39,6 +39,10 @@ Next.js 静态托管 (nextstatic 包):
   - Next.js export 产物托管，RSC payload 正确的 Content-Type 与 Vary
   - trailing slash 规范化、动态路由占位符回退、SEO 占位符注入钩子
 
+React Router 静态托管 (rrstatic 包):
+  - React Router 框架模式 (ssr: false + prerender) build/client 产物托管
+  - .data loader 数据头处理、去尾斜杠规范化、DynamicRoutes 兜底防软 404、SEO 注入钩子
+
 示例用法:
 
 	import "github.com/woodchen-ink/go-web-utils/iputil"

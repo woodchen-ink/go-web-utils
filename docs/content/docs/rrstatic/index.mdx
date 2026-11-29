@@ -1,0 +1,105 @@
+---
+title: React Router 静态托管 (rrstatic)
+description: React Router 框架模式 ssr false + prerender 产物托管，.data 处理、尾斜杠规范化、动态路由兜底防软 404、SEO 注入
+---
+
+# rrstatic
+
+React Router 框架模式（`ssr: false` + `prerender`，Vite 构建）产物 `build/client` 的 Go 托管处理器。由 Go 统一提供 `/api` 与静态页面时需要正确处理的细节，本包收敛为一个开箱即用的 `http.Handler`。存量 Next.js 导出项目继续用 [nextstatic](../nextstatic/)。
+
+## 产物结构
+
+以 `prerender: ["/", "/about", "/docs/intro"]`、另有未预渲染的动态路由 `/orders/:orderId` 为例：
+
+```
+build/client/index.html              预渲染的首页
+build/client/about/index.html        预渲染页
+build/client/docs/intro/index.html   预渲染页 (该路由有 loader)
+build/client/docs/intro.data         loader 数据, 客户端导航时请求 GET /docs/intro.data
+build/client/__spa-fallback.html     兜底壳, 只渲染根路由; 仅当 "/" 被预渲染时才有
+build/client/assets/*-<hash>.js|css  带 hash 的资源, 全部在 /assets/ 下
+build/client/favicon.ico             public/ 原样拷贝
+```
+
+## 解决的问题
+
+| 坑 | 处理 |
+|----|------|
+| `/about` 与 `/about/` 两套地址 | 都映射到 `about/index.html`；规范地址不带尾斜杠（与 `<Link>` 生成的地址一致），非根路径带尾斜杠的页面请求 308 到去掉尾斜杠的地址，保留 query，Location 只下发相对路径 |
+| `.data` 走默认类型、或未命中被兜底 HTML 吞掉 | 命中时 `Content-Type: text/x-script`、`public, max-age=60, stale-while-revalidate=300`；未命中返回纯 404 —— 客户端拿到 HTML 会解析失败，只有真 404 才能进错误边界 |
+| 资源 404 被兜底成 HTML | 带扩展名的路径未命中一律纯 404（带 `no-store`），不走兜底；`/docs/v1.2` 这类段内带点号的预渲染页仍按页面处理 |
+| 未注册 API 路径被页面兜底吞掉 | 命中 `APIPrefixes`（默认 `/api/`）直接返回 JSON 404 |
+| 未预渲染的动态路由直达 404 | 页面类未命中回兜底壳：有 `__spa-fallback.html` 用它，否则用根 `index.html`，由客户端按 URL 渲染 |
+| 兜底一律 200 造成软 404 | `DynamicRoutes` 非空时只有匹配到的路由回 200，其余回同一份兜底 HTML 但状态码 404，客户端仍渲染自己的 404 界面 |
+| 兜底壳被当成独立页面收录 | 直接请求 `/__spa-fallback.html` 返回 404 |
+| CDN 缓存旧 HTML 引用已覆盖的资源 | HTML 用硬化 `no-store, no-cache, must-revalidate, max-age=0`；`/assets/*` 为 `public, max-age=31536000, immutable` |
+| index.html 被浏览器当 Service Worker 注册 | `/sw.js` 强制 `no-cache` + `Service-Worker-Allowed: /`，缺失时硬 404 |
+| 动态 SEO | `SEOInject` 钩子作用于所有 HTML 响应（预渲染页与兜底壳），从 `r.URL.Path` 取请求路径 |
+
+其它资源的缓存头与 `nextstatic` 一致：`manifest.json` / `.webmanifest` 5 分钟、`robots.txt` / `sitemap.xml` 1 小时、`/assets` 之外的图片字体 1 天、普通 `.txt` 为 `text/plain`。
+
+## 使用
+
+```go
+h, err := rrstatic.New(rrstatic.Config{
+    Root: "./web/build/client",
+    // 未预渲染、由客户端渲染的路由; 留空 = 纯后台 SPA, 所有页面未命中回 200
+    DynamicRoutes: []string{"/orders/:orderId", "/files/*"},
+    SEOInject: func(r *http.Request, html []byte) []byte {
+        return seo.Render(r.URL.Path, html) // 注入内容须自行 HTML 转义
+    },
+    // DisableCache: 本地开发边构建边看效果时设 true
+    // APIPrefixes: 默认 ["/api/"]; 传空 slice 关闭
+})
+if err != nil {
+    log.Fatal(err)
+}
+
+mux := http.NewServeMux()
+mux.Handle("/api/", apiRouter)
+mux.Handle("/", h) // 兜底路由
+```
+
+Gin 用 `r.NoRoute(gin.WrapH(h))` 挂载，配合方式同 [nextstatic](../nextstatic/#gin-集成)。
+
+## DynamicRoutes 写法
+
+与 React Router 路由模式一致，`New` 时解析，写法非法直接返回错误。
+
+| 写法 | 含义 | 匹配示例 |
+|------|------|----------|
+| `/orders/:orderId` | 动态段，匹配恰好一段 | `/orders/42`，不匹配 `/orders`、`/orders/42/x` |
+| `/:lang?/help` | `?` 后缀为可选段（动态段或静态段均可） | `/help`、`/en/help` |
+| `/files/*` | 末尾 `*` 通配其后所有段，含零段 | `/files`、`/files/a/b` |
+
+- 静态段大小写不敏感，与 React Router 默认（`caseSensitive: false`）一致
+- `*` 只能是最后一段且独占一段
+- 只对页面类请求生效；带扩展名的路径（如 `/u/john.doe`）即使匹配也按资源规则 404
+
+## 解析顺序
+
+API 前缀 JSON 404 → `/__spa-fallback.html` 404 → 直接文件（不带尾斜杠时；`.html` 经过 `SEOInject`）→ 带扩展名且无同名目录页的路径 404 → 尾斜杠 308 → 目录 `index.html` → 兜底壳（200 或 404，由 `DynamicRoutes` 决定）→ 兜底壳缺失时纯 404
+
+sitemap、旧链接重定向等特殊路由应在外层路由先行匹配，再落到本 Handler。
+
+## 缓存与发布
+
+与 `nextstatic` 相同：`New` 时遍历一次产物目录建立文件索引，之后路径解析只查内存；HTML 首次读盘后留在内存。
+
+| 配置 / 方法 | 作用 |
+|-------------|------|
+| `Handler.Reload()` | 重新遍历产物目录并清空 HTML 缓存；运行期替换了产物后调用，可与请求并发 |
+| `DisableCache` | 关闭索引与缓存，每次请求读盘；用于本地开发，生产保持 `false` |
+| `HTMLCacheMaxBytes` | HTML 缓存总量上限，默认 64MB，负值关闭；达到上限后新页面每次读盘，不做淘汰 |
+
+注意事项：
+
+- 运行期替换产物目录不会自动生效，需要重启进程或调用 `Reload()`；镜像部署无需处理
+- `SEOInject` 收到的 `html` 是所有请求共享的缓存，禁止原地改写，必须返回新切片（`bytes.ReplaceAll`、`append` 均满足）；注入结果不缓存，注入逻辑要查库时在钩子内自行缓存
+- 索引区分大小写，Windows / macOS 上的行为与 Linux 一致；符号链接目录不展开
+
+## 独立工具函数
+
+```go
+rrstatic.SetHeaders(w, urlPath) // 按路径分类设 Content-Type 与缓存头
+```

@@ -39,6 +39,7 @@
 | `cookieutil` | 安全默认值的认证 Cookie (强制 HttpOnly)、CSRF double-submit |
 | `cronutil` | 定时任务空轮指数退避、单实例防重叠、去抖聚合队列 |
 | `nextstatic` | Next.js 静态导出托管：RSC 头处理、动态路由回退、SEO 注入 |
+| `rrstatic` | React Router 框架模式 (`ssr: false` + `prerender`) 产物托管：`.data` 处理、尾斜杠规范化、动态路由兜底防软 404、SEO 注入 |
 | `syncsdk` | CZL Connect 数据同步客户端：离线出站队列、冲突回调、SSE 订阅、附件去重，端到端加密与密钥管理 (`syncsdk/e2e`)，测试用假服务端 (`syncsdk/synctest`) |
 
 ## 📦 安装
