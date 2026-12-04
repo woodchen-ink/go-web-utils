@@ -25,7 +25,7 @@
 
 ## ✨ 特性
 
-- 🚀 **高性能**: 除 `syncsdk` 依赖 `golang.org/x/crypto` 外，其余包零依赖、纯标准库实现
+- 🚀 **高性能**: 除 `syncsdk` 依赖 `golang.org/x/crypto`、`mdutil` 依赖 goldmark 外，其余包零依赖、纯标准库实现
 - 🛡️ **生产就绪**: 完整的测试覆盖和文档
 
 ### 包一览
@@ -40,6 +40,7 @@
 | `cronutil` | 定时任务空轮指数退避、单实例防重叠、去抖聚合队列 |
 | `nextstatic` | Next.js 静态导出托管：RSC 头处理、动态路由回退、SEO 注入 |
 | `rrstatic` | React Router 框架模式 (`ssr: false` + `prerender`) 产物托管：`.data` 处理、尾斜杠规范化、动态路由兜底防软 404、SEO 注入 |
+| `mdutil` | 中文友好的 Markdown 渲染：GFM、加粗/删除线紧贴中文标点生效、中文软换行不出空格、脚注、保留中文的标题 id |
 | `syncsdk` | CZL Connect 数据同步客户端：离线出站队列、冲突回调、SSE 订阅、附件去重，端到端加密与密钥管理 (`syncsdk/e2e`)，测试用假服务端 (`syncsdk/synctest`) |
 
 ## 📦 安装

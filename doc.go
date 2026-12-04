@@ -30,6 +30,10 @@ Cookie 工具 (cookieutil 包):
   - TickGuard 单实例防重叠
   - Debounced 去抖聚合队列 (批量写外部系统)
 
+Markdown 渲染 (mdutil 包, 依赖 goldmark):
+  - GFM、加粗/删除线紧贴中文标点生效、中文软换行不出空格、脚注
+  - 标题自动 id 保留中文, 重名追加序号
+
 数据同步客户端 (syncsdk 包, 依赖 golang.org/x/crypto):
   - CZL Connect 数据同步 /api/sync/v1 的 Go SDK: 离线出站队列、冲突回调、增量拉取、SSE 订阅
   - 端到端加密 (syncsdk/e2e): 用户密钥、恢复码、空间密钥轮换、新设备授权

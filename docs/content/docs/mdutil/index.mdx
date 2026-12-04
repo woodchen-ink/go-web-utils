@@ -1,0 +1,64 @@
+---
+title: Markdown 渲染 (mdutil)
+description: 中文友好的 Markdown → HTML 渲染，基于 goldmark
+---
+
+# mdutil
+
+基于 [goldmark](https://github.com/yuin/goldmark) 的 Markdown 渲染，默认配置针对中文内容调好，多个项目共用同一套渲染结果。
+
+## 函数签名
+
+```go
+func Render(md string) (string, error)          // 默认配置, 不输出内嵌 HTML
+func New(opts ...Option) *Renderer
+func (r *Renderer) Render(md string) (string, error)
+
+func WithUnsafe() Option                         // 原样输出内嵌 HTML
+func WithExtensions(exts ...goldmark.Extender) Option // 追加 goldmark 扩展
+```
+
+## 默认能力
+
+| 能力 | 说明 |
+|------|------|
+| GFM | 表格、任务列表、自动链接、删除线 |
+| 中文强调 | 加粗 / 斜体 / 删除线紧贴中文标点也生效，如 `**运费：**说明`、`**“重要”**提示` (goldmark-cjk-friendly)；CommonMark 默认规则会原样输出星号 |
+| 中文软换行 | 两个中文字符之间的段内换行不渲染成空格；中英文之间保留 |
+| 脚注 | `正文[^1]` + `[^1]: 注释` |
+| 标题 id | 保留中英文字母与数字，空白与连字符折成单个 `-`，其余标点去掉，英文转小写；重名追加 `-1`、`-2`；全是标点时用 `section` |
+
+标题 id 示例：`## 运费 说明（2026）` → `id="运费-说明2026"`，`## Remote Area Fee` → `id="remote-area-fee"`。每次 `Render` 使用独立的去重上下文。
+
+## 基本用法
+
+```go
+// 用户提交的内容: 默认配置, 内嵌 HTML 被替换为注释
+html, err := mdutil.Render(comment)
+
+// 只有管理员能写的正文: 允许内嵌 HTML (iframe、复杂表格)
+var articleMD = mdutil.New(mdutil.WithUnsafe())
+html, err := articleMD.Render(post.Content)
+```
+
+## 追加扩展
+
+代码高亮、AST 改写 (外链加 `target`、图片懒加载) 等项目特有能力用 `WithExtensions` 叠加，追加的扩展在默认扩展之后注册：
+
+```go
+var contentMD = mdutil.New(
+    mdutil.WithUnsafe(),
+    mdutil.WithExtensions(
+        highlighting.NewHighlighting(
+            highlighting.WithFormatOptions(chromahtml.WithClasses(true)),
+        ),
+        linkAttrs{}, // 自定义 goldmark.Extender, 在 Extend 里 AddOptions(parser.WithASTTransformers(...))
+    ),
+)
+```
+
+## 约定
+
+- `Renderer` 创建后只读，可并发使用；在包级变量里创建一次即可
+- 前端文章目录通常直接读渲染结果里的标题 id；升级本包若改变了渲染结果，已入库的 HTML 需要重新渲染
+- 渲染结果不做 XSS 过滤：`WithUnsafe` 只用于可信作者写的内容

@@ -10,6 +10,7 @@
     "cronutil",
     "nextstatic",
     "rrstatic",
+    "mdutil",
     "syncsdk"
   ]
 }
