@@ -8,6 +8,8 @@ Package synctest 提供 CZL Connect 同步接口 /api/sync/v1 的进程内假服
 用 SetOffline / FailNext 模拟断网与服务端故障。
 
 Documentation: https://go-web-utils.czl.net/docs/syncsdk
+
+Deprecated: 本包已迁到 github.com/woodchen-ink/czlconnect-sdk/go/syncsdk/synctest (接口未变, 只改导入路径), 这里不再更新。
 */
 package synctest
 

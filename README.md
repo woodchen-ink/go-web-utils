@@ -41,7 +41,7 @@
 | `nextstatic` | Next.js 静态导出托管：RSC 头处理、动态路由回退、SEO 注入 |
 | `rrstatic` | React Router 框架模式 (`ssr: false` + `prerender`) 产物托管：`.data` 处理、尾斜杠规范化、动态路由兜底防软 404、SEO 注入 |
 | `mdutil` | 中文友好的 Markdown 渲染：GFM、加粗/删除线紧贴中文标点生效、中文软换行不出空格、脚注、保留中文的标题 id |
-| `syncsdk` | CZL Connect 数据同步客户端：离线出站队列、冲突回调、SSE 订阅、附件去重，端到端加密与密钥管理 (`syncsdk/e2e`)，测试用假服务端 (`syncsdk/synctest`) |
+| `syncsdk` | **已弃用，迁到 [czlconnect-sdk](https://github.com/woodchen-ink/czlconnect-sdk)（`go/syncsdk`，只改导入路径）。** CZL Connect 数据同步客户端：离线出站队列、冲突回调、SSE 订阅、附件去重，端到端加密与密钥管理 (`syncsdk/e2e`)，测试用假服务端 (`syncsdk/synctest`) |
 
 ## 📦 安装
 

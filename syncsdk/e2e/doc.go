@@ -25,5 +25,7 @@ Argon2id (golang.org/x/crypto/argon2) 与匿名 sealed box
 本包拥有的秘密字节切片在用完后清零; crypto/ecdh 与 cipher.AEAD 内部的密钥无法清除, 交给 GC。
 
 Documentation: https://go-web-utils.czl.net/docs/syncsdk
+
+Deprecated: 本包已迁到 github.com/woodchen-ink/czlconnect-sdk/go/syncsdk/e2e (接口未变, 只改导入路径), 这里不再更新。
 */
 package e2e

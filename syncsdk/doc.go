@@ -76,5 +76,7 @@ MemoryCursorStore / MemoryKeyStore 只用于测试。
   - 被移除者本机已有的副本无法收回; 用户丢失全部设备且没有恢复码时个人空间不可恢复
 
 Documentation: https://go-web-utils.czl.net/docs/syncsdk
+
+Deprecated: 本包已迁到 github.com/woodchen-ink/czlconnect-sdk/go/syncsdk (接口未变, 只改导入路径), 这里不再更新。
 */
 package syncsdk
